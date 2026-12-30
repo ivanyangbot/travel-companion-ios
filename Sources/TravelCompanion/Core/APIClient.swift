@@ -59,6 +59,29 @@ actor APIClient {
         }
     }
 
+#if INDO_PERSONAL
+    func authenticatePersonal(username: String, password: String, register: Bool) async throws -> AppleSignInResult {
+        guard let baseURL, baseURL.scheme == "https",
+              baseURL.host == "indo.nuanxinban.com", baseURL.port == nil || baseURL.port == 443,
+              baseURL.user == nil, baseURL.password == nil else {
+            throw APIConfigurationError.missingBaseURL
+        }
+        let path = register ? "/v1/auth/register" : "/v1/auth/password"
+        var request = URLRequest(url: baseURL.appending(path: path))
+        request.httpMethod = "POST"
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 25
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try encoder.encode(["username": username, "password": password])
+        let (data, response) = try await session.data(for: request, delegate: PersonalLoginRedirectPolicy())
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        try validate(response: http, data: data)
+        let result = try decoder.decode(APIEnvelope<AppleSignInResult>.self, from: data).data
+        guard !result.accessToken.isEmpty, result.expiresIn > 0 else { throw URLError(.cannotParseResponse) }
+        return result
+    }
+#endif
+
     func signInWithApple(identityToken: String, fullName: String?) async throws -> AppleSignInResult {
         guard let baseURL else { throw APIConfigurationError.missingBaseURL }
         var request = URLRequest(url: baseURL.appending(path: "/v1/auth/apple"))
@@ -838,3 +861,12 @@ struct APIResponseError: LocalizedError {
         }
     }
 }
+
+#if INDO_PERSONAL
+private final class PersonalLoginRedirectPolicy: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSession, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+#endif

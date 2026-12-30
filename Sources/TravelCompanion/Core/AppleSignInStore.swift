@@ -1,4 +1,5 @@
 import AuthenticationServices
+import Combine
 import Foundation
 
 /// Posted on `NotificationCenter` whenever the user signs in or signs out, so
@@ -28,6 +29,26 @@ final class AppleSignInStore: ObservableObject {
         self.keychain = keychain
         isAuthenticated = (try? keychain.accessToken()) != nil
     }
+
+#if INDO_PERSONAL
+    func authenticatePersonal(username: String, password: String, register: Bool) async {
+        guard !isSigningIn else { return }
+        isSigningIn = true
+        errorMessage = nil
+        defer { isSigningIn = false }
+        do {
+            let result = try await APIClient().authenticatePersonal(
+                username: username, password: password, register: register
+            )
+            try keychain.saveAccessToken(result.accessToken)
+            displayName = result.user.displayName ?? username
+            isAuthenticated = true
+            NotificationCenter.default.post(name: .appleSignInStateChanged, object: nil)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+#endif
 
     /// Configures the authorization request issued by ``SignInWithAppleButton``.
     /// Apple only delivers the user's real name on the very first authorization,

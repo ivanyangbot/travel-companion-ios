@@ -418,7 +418,7 @@ struct AgentHomeView: View {
                 }
             )) {
                 AgentHomeSignInSheet(appleSignIn: appleSignIn)
-                    .presentationDetents([.height(300)])
+                    .presentationDetents(AgentHomeSignInSheet.detents)
                     .presentationDragIndicator(.visible)
             }
             .sheet(isPresented: $isShowingContext) {
@@ -5425,7 +5425,80 @@ struct AgentHomeSignInSheet: View {
     @ObservedObject var appleSignIn: AppleSignInStore
     @Environment(\.dismiss) private var dismiss
 
+    static var detents: Set<PresentationDetent> {
+#if INDO_PERSONAL
+        [.height(430), .large]
+#else
+        [.height(300)]
+#endif
+    }
+
+#if INDO_PERSONAL
+    @State private var username = ""
+    @State private var password = ""
+    @State private var register = false
+
+    private var personalForm: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Indo Personal").font(.title2.bold())
+                Picker("账号操作", selection: $register) {
+                    Text("登录").tag(false)
+                    Text("注册").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: register) { _, _ in
+                    password = ""
+                    appleSignIn.errorMessage = nil
+                }
+                TextField("用户名", text: $username)
+                    .textContentType(.username)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(14)
+                    .background(PrimaryTabPalette.surface, in: RoundedRectangle(cornerRadius: 12))
+                SecureField(register ? "新密码（至少 15 位）" : "密码", text: $password)
+                    .textContentType(register ? .newPassword : .password)
+                    .padding(14)
+                    .background(PrimaryTabPalette.surface, in: RoundedRectangle(cornerRadius: 12))
+                Text(register ? "使用 3–80 位英文或数字开头的用户名，可含点、下划线和短横线。注册后拥有独立的行程空间。" : "使用 Indo 账号登录，继续同步行程、账本与手书。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                if let error = appleSignIn.errorMessage {
+                    Text(error).font(.footnote).foregroundStyle(.red)
+                }
+                Button {
+                    Task {
+                        await appleSignIn.authenticatePersonal(username: username, password: password, register: register)
+                        password = ""
+                    }
+                } label: {
+                    Group {
+                        if appleSignIn.isSigningIn { ProgressView() }
+                        else { Text(register ? "注册并登录" : "登录").bold() }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 38)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty ||
+                          (register && password.trimmingCharacters(in: .whitespacesAndNewlines).count < 15))
+            }
+            .disabled(appleSignIn.isSigningIn)
+            .padding(24)
+        }
+        .background(PrimaryTabPalette.background.ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        .interactiveDismissDisabled(appleSignIn.isSigningIn)
+    }
+#endif
+
     var body: some View {
+#if INDO_PERSONAL
+        personalForm
+            .onChange(of: appleSignIn.isAuthenticated) { _, authenticated in
+                if authenticated { dismiss() }
+            }
+#else
         VStack(spacing: 20) {
             Image(systemName: "person.crop.circle.badge.checkmark")
                 .font(.system(size: 38, weight: .medium))
@@ -5486,6 +5559,7 @@ struct AgentHomeSignInSheet: View {
         .onChange(of: appleSignIn.isAuthenticated) { _, isAuthenticated in
             if isAuthenticated { dismiss() }
         }
+#endif
     }
 }
 

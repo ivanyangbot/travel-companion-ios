@@ -1,0 +1,34 @@
+name: Indo Personal IPA
+
+on:
+  push:
+    branches: [build/indo-personal]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indo-personal-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check IPA packaging
+        run: python3 -m unittest discover -s scripts -p test_personal.py -v
+      - name: Build unsigned iPhone app
+        run: python3 scripts/build_personal.py
+      - name: Save unsigned IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: Indo-Personal-${{ github.run_number }}
+          path: build/Indo-Personal.ipa
+          if-no-files-found: error
+          retention-days: 5
+          compression-level: 0

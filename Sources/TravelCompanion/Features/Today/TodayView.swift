@@ -168,7 +168,7 @@ struct TodayView: View {
             }
         )) {
             AgentHomeSignInSheet(appleSignIn: appleSignIn)
-                .presentationDetents([.height(300)])
+                .presentationDetents(AgentHomeSignInSheet.detents)
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: Binding(
@@ -1424,7 +1424,7 @@ struct TodaySettingsSheet: View {
         }
         .sheet(isPresented: $showsSignIn) {
             AgentHomeSignInSheet(appleSignIn: appleSignIn)
-                .presentationDetents([.height(300)])
+                .presentationDetents(AgentHomeSignInSheet.detents)
                 .presentationDragIndicator(.visible)
         }
         .alert("settings.signOutConfirmTitle", isPresented: $showsSignOutConfirmation) {

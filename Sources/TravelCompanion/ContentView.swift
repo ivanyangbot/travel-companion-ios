@@ -22,6 +22,45 @@ struct ContentView: View {
     /// 右侧的 Agent 按钮——页面本身就是 Agent，入口重复；回到地图后恢复。
     @State private var agentHomeActive = false
     @State private var agentInitialMessage: String?
+#if INDO_PERSONAL
+    @State private var showSharedLink = false
+    @State private var invalidSharedLink = false
+    @State private var dismissedChange = -1
+
+    private func checkSharedLink() {
+        let board = UIPasteboard.general
+        showSharedLink = board.changeCount != dismissedChange &&
+            board.contains(pasteboardTypes: ["com.yangzhiyuan.travelcompanion.personal.link"])
+    }
+
+    private var importBanner: some View {
+        HStack {
+            Text("分享链接 · 导入行程 Agent").font(.subheadline.bold())
+            Spacer()
+            PasteButton(payloadType: String.self) { strings in
+                guard let raw = strings.first, let url = ExternalLinkHandler.validatedHTTPSURL(raw) else {
+                    invalidSharedLink = true
+                    return
+                }
+                dismissedChange = UIPasteboard.general.changeCount
+                showSharedLink = false
+                agentInitialMessage = String(format: String(localized: "root.agentXhsPrompt"), url.absoluteString)
+                agentPresentation = AgentPresentation(kind: .itinerary)
+            }
+            Button {
+                dismissedChange = UIPasteboard.general.changeCount
+                showSharedLink = false
+            } label: {
+                Image(systemName: "xmark.circle.fill").font(.title2)
+            }
+            .accessibilityLabel("忽略分享")
+        }
+        .padding(12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+        .padding(.horizontal)
+        .alert("link.httpsOnly", isPresented: $invalidSharedLink) { Button("好", role: .cancel) {} }
+    }
+#endif
     /// 当前 sheet 将打开的分 tab agent：悬浮按钮打开时随当前 tab；小红书
     /// 深链固定 itinerary。与 `selectedSection` 分开存，深链不被当前 tab 污染。
     private struct AgentPresentation: Identifiable {
@@ -72,6 +111,15 @@ struct ContentView: View {
         mainTabs
             .environmentObject(agentSessionStore)
             .environmentObject(agentRunState)
+#if INDO_PERSONAL
+            .safeAreaInset(edge: .top) {
+                if showSharedLink && syncEngine != nil { importBanner }
+            }
+            .onAppear { checkSharedLink() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { checkSharedLink() }
+            }
+#endif
     }
 
     private var mainTabs: some View {

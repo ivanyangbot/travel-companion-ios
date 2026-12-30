@@ -67,6 +67,35 @@ final class ShareViewController: UIViewController {
     }
 
     private func handoff(_ url: URL) {
+#if INDO_PERSONAL
+        // A Personal Team has no shared container. Copy only after an explicit tap.
+        view.subviews.compactMap { $0 as? UIActivityIndicatorView }.forEach { $0.stopAnimating() }
+        let label = UILabel()
+        label.numberOfLines = 0
+        label.textAlignment = .center
+        label.font = .preferredFont(forTextStyle: .body)
+        label.text = "将 \(url.host ?? "") 的链接复制到本机剪贴板，10 分钟后过期。打开 Indo Personal，点粘贴后确认发送。"
+        let copy = UIButton(configuration: .filled(), primaryAction: UIAction(title: "复制到 Indo") { [weak self] _ in
+            UIPasteboard.general.setItems([[
+                UTType.utf8PlainText.identifier: url.absoluteString,
+                "com.yangzhiyuan.travelcompanion.personal.link": Data([1])
+            ]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(600)])
+            self?.extensionContext?.completeRequest(returningItems: nil)
+        })
+        let cancel = UIButton(configuration: .plain(), primaryAction: UIAction(title: "取消") { [weak self] _ in
+            self?.extensionContext?.completeRequest(returningItems: nil)
+        })
+        let stack = UIStackView(arrangedSubviews: [label, copy, cancel])
+        stack.axis = .vertical
+        stack.spacing = 16
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 24),
+            stack.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -24),
+            stack.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor)
+        ])
+#else
         UserDefaults(suiteName: appGroup)?.set(url.absoluteString, forKey: pendingURLKey)
         guard let hostURL = URL(string: "\(hostScheme)://import") else {
             extensionContext?.completeRequest(returningItems: nil)
@@ -77,6 +106,7 @@ final class ShareViewController: UIViewController {
                 self?.extensionContext?.completeRequest(returningItems: nil)
             }
         }
+#endif
     }
 
     private func isPublicHTTPSURL(_ url: URL) -> Bool {

@@ -234,7 +234,7 @@ struct ItineraryView: View {
             }
             .sheet(isPresented: signInSheetPresented) {
                 AgentHomeSignInSheet(appleSignIn: appleSignIn)
-                    .presentationDetents([.height(300)])
+                    .presentationDetents(AgentHomeSignInSheet.detents)
                     .presentationDragIndicator(.visible)
             }
             .task {
@@ -2858,6 +2858,13 @@ struct ItineraryView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+#if INDO_PERSONAL
+            Button("登录或注册") {
+                appleSignIn.errorMessage = nil
+                showsSignIn = true
+            }
+            .buttonStyle(.borderedProminent)
+#else
             ZStack {
                 // Keep the native button mounted throughout authorization. Removing it
                 // from the hierarchy in `onRequest` can prevent `onCompletion` from
@@ -2894,6 +2901,7 @@ struct ItineraryView: View {
                     .foregroundStyle(.red)
                     .multilineTextAlignment(.leading)
             }
+#endif
         }
         .padding(16)
         .glassEffect(.regular.tint(.indigo.opacity(0.3)), in: RoundedRectangle(cornerRadius: 18, style: .continuous))

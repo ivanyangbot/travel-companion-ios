@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// Public URLs arrive from the Share Extension through this App Group handoff.
@@ -12,13 +13,21 @@ final class PendingSharedLinkStore: ObservableObject {
     @Published private(set) var pendingURL: URL?
     @Published private(set) var pendingInviteToken: String?
 
+    private var sharedDefaults: UserDefaults? {
+#if INDO_PERSONAL
+        nil
+#else
+        UserDefaults(suiteName: Self.appGroup)
+#endif
+    }
+
     init() {
         consumeStoredURL()
         consumeStoredInviteToken()
     }
 
     func receiveHostURL(_ url: URL) {
-        guard url.scheme?.lowercased() == Self.hostScheme else { return }
+        guard sharedDefaults != nil, url.scheme?.lowercased() == Self.hostScheme else { return }
         let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         if url.host?.lowercased() == "import", components?.queryItems?.isEmpty != false {
             consumeStoredURL()
@@ -26,12 +35,12 @@ final class PendingSharedLinkStore: ObservableObject {
                   let token = components?.queryItems?.first(where: { $0.name == "token" })?.value,
                   !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             pendingInviteToken = token
-            UserDefaults(suiteName: Self.appGroup)?.set(token, forKey: Self.pendingInviteTokenKey)
+            sharedDefaults?.set(token, forKey: Self.pendingInviteTokenKey)
         }
     }
 
     func consumeStoredURL() {
-        guard let rawURL = UserDefaults(suiteName: Self.appGroup)?.string(forKey: Self.pendingURLKey) else { return }
+        guard let rawURL = sharedDefaults?.string(forKey: Self.pendingURLKey) else { return }
         guard let url = ExternalLinkHandler.validatedHTTPSURL(rawURL) else {
             clearStoredURL()
             return
@@ -46,15 +55,15 @@ final class PendingSharedLinkStore: ObservableObject {
 
     func markInviteDelivered() {
         pendingInviteToken = nil
-        UserDefaults(suiteName: Self.appGroup)?.removeObject(forKey: Self.pendingInviteTokenKey)
+        sharedDefaults?.removeObject(forKey: Self.pendingInviteTokenKey)
     }
 
     private func clearStoredURL() {
-        UserDefaults(suiteName: Self.appGroup)?.removeObject(forKey: Self.pendingURLKey)
+        sharedDefaults?.removeObject(forKey: Self.pendingURLKey)
     }
 
     private func consumeStoredInviteToken() {
-        guard let token = UserDefaults(suiteName: Self.appGroup)?.string(forKey: Self.pendingInviteTokenKey),
+        guard let token = sharedDefaults?.string(forKey: Self.pendingInviteTokenKey),
               !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         pendingInviteToken = token
     }
