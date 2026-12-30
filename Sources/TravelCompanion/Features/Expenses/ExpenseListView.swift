@@ -336,7 +336,7 @@ struct ExpenseListView: View {
 
     private func visibleExpenses(in trip: SharedTripSnapshot) -> [ExpenseSnapshot] {
         guard !showsOnlyEstimates else { return [] }
-        listFilter.apply(to: actualExpenses(in: trip), members: members)
+        return listFilter.apply(to: actualExpenses(in: trip), members: members)
     }
 
     private func actualExpenses(in trip: SharedTripSnapshot) -> [ExpenseSnapshot] {
